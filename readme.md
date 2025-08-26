@@ -26,6 +26,14 @@
 - **Repository Showcase** - Beautiful grid of top repositories with detailed stats
 - **User Comparison Mode** - Compare two GitHub users side-by-side with detailed metrics and insights.
 
+### 🔐 **Authentication System**
+
+- **User Accounts** - Sign up and log in to save your preferences.
+- **Guest Mode** - Explore the dashboard without an account.
+- **Secure Authentication** - Passwords are securely hashed using bcrypt.
+- **Profile Saving** - Authenticated users can save GitHub profiles for quick access.
+- **Profile Management** - View, search, and delete saved profiles.
+
 ### 🎨 **Modern Design**
 
 - **Glassmorphism UI** - Modern frosted glass effects and gradients
@@ -51,9 +59,9 @@
 
 ### ⚡ **Performance & UX**
 
-- **Real-time Data** - Live GitHub API integration
+- **Real-time Data** - Live GitHub API integration and user authentication via Node.js backend
 - **Fast Loading** - Optimized performance and minimal bundle size
-- **Error Handling** - Graceful handling of API limits and invalid users
+- **Error Handling** - Graceful handling of API limits, invalid users, and authentication errors
 - **Loading States** - Elegant spinners and progress indicators
 - **Cross-browser** - Works on all modern browsers
 
@@ -121,6 +129,8 @@ github-analytics/
 ├── index.html              # Main HTML with developer button & footer
 ├── styles.css              # Complete styling including contact features
 ├── script.js               # GitHub Analytics + developer button logic
+├── server.js               # Backend server for authentication and profile management
+├── db.json                 # Simple JSON database for user and profile data
 ├── profile.png             # Developer profile image
 ├── ducky.png              # Favicon and logo
 ├── netlify.toml           # Netlify deployment configuration
@@ -141,6 +151,9 @@ github-analytics/
 | ![HTML5](https://img.shields.io/badge/HTML5-Structure-E34F26?style=flat&logo=html5&logoColor=white)                 | Semantic markup             | HTML5       |
 | ![CSS3](https://img.shields.io/badge/CSS3-Styling-1572B6?style=flat&logo=css3&logoColor=white)                      | Modern styling & animations | CSS3        |
 | ![JavaScript](https://img.shields.io/badge/JavaScript-Logic-F7DF1E?style=flat&logo=javascript&logoColor=black)      | Interactive functionality   | ES6+        |
+| ![Node.js](https://img.shields.io/badge/Node.js-Backend-339933?style=flat&logo=node.js&logoColor=white)             | Server-side logic           | 18.x        |
+| ![Express.js](https://img.shields.io/badge/Express.js-API-000000?style=flat&logo=express&logoColor=white)           | Web framework               | 4.x         |
+| ![bcrypt](https://img.shields.io/badge/bcrypt-Hashing-605D80?style=flat&logo=bcrypt&logoColor=white)               | Password hashing            | 5.x         |
 | ![Chart.js](https://img.shields.io/badge/Chart.js-Visualizations-FF6384?style=flat&logo=chart.js&logoColor=white)   | Data visualization          | 4.4.0       |
 | ![Font Awesome](https://img.shields.io/badge/Font_Awesome-Icons-528DD7?style=flat&logo=fontawesome&logoColor=white) | Beautiful icons             | 6.4.0       |
 | ![GitHub API](https://img.shields.io/badge/GitHub_API-Data-181717?style=flat&logo=github&logoColor=white)           | Real-time data              | REST API v3 |
@@ -252,10 +265,12 @@ animation: { duration: 1200, easing: 'easeOutCubic' }
 
 ## 🔒 Privacy & Security
 
-- **No Data Storage** - All data is fetched in real-time
-- **No Tracking** - No analytics or user tracking
-- **Client-Side Only** - Everything runs in your browser
-- **GitHub API** - Uses official GitHub REST API
+- **User Data Storage** - Usernames and securely hashed passwords are stored for authentication.
+- **Profile Data Storage** - Saved GitHub profiles are stored for authenticated users.
+- **No Tracking** - No analytics or user tracking beyond essential authentication.
+- **Client-Side & Server-Side** - Frontend runs in your browser, backend handles authentication and data storage.
+- **GitHub API** - Uses official GitHub REST API.
+- **Secure Hashing** - Passwords are hashed using bcrypt for strong security.
 
 ---
 

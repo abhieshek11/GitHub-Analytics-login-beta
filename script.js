@@ -66,10 +66,404 @@ class GitHubAnalytics {
 
     this.currentRotationIndex = 0;
 
+    this.initializeAuthElements();
     this.initializeEventListeners();
     this.startSuggestionRotation();
+    this.checkAuthStatus(); // Check auth status on load
   }
 
+    startSuggestionRotation() {
+    // Existing code for startSuggestionRotation
+  }
+
+  initializeAuthElements() {
+    this.authScreen = document.getElementById("authScreen");
+    this.mainContainer = document.querySelector(".main-container");
+    this.showLoginBtn = document.getElementById("showLogin");
+    this.showSignupBtn = document.getElementById("showSignup");
+    this.loginForm = document.getElementById("loginForm");
+    this.signupForm = document.getElementById("signupForm");
+    this.loginUsernameInput = document.getElementById("loginUsername");
+    this.loginPasswordInput = document.getElementById("loginPassword");
+    this.signupUsernameInput = document.getElementById("signupUsername");
+    this.signupPasswordInput = document.getElementById("signupPassword");
+    this.loginBtn = document.getElementById("loginBtn");
+    this.signupBtn = document.getElementById("signupBtn");
+    this.guestBtn = document.getElementById("guestBtn");
+    this.logoutBtn = document.getElementById("logoutBtn");
+    this.authMessage = document.getElementById("authMessage");
+    this.saveProfileBtn = document.getElementById("saveProfileBtn");
+    this.savedProfilesSection = document.getElementById("savedProfilesSection");
+    this.savedProfilesList = document.getElementById("savedProfilesList");
+    this.clearSavedProfilesBtn = document.getElementById("clearSavedProfilesBtn");
+
+    this.showLoginBtn.addEventListener("click", () => this.toggleAuthForm("login"));
+    this.showSignupBtn.addEventListener("click", () => this.toggleAuthForm("signup"));
+    this.loginBtn.addEventListener("click", () => this.handleLogin());
+    this.signupBtn.addEventListener("click", () => this.handleSignup());
+    this.guestBtn.addEventListener("click", () => this.handleGuestMode());
+    this.logoutBtn.addEventListener("click", () => this.handleLogout());
+    this.saveProfileBtn.addEventListener("click", () => this.saveCurrentProfile());
+    this.clearSavedProfilesBtn.addEventListener("click", () => this.clearSavedProfiles());
+
+    // Event listeners for Enter key on auth forms
+    this.loginPasswordInput.addEventListener("keypress", (e) => {
+      if (e.key === "Enter") this.handleLogin();
+    });
+    this.signupPasswordInput.addEventListener("keypress", (e) => {
+      if (e.key === "Enter") this.handleSignup();
+    });
+  }
+
+  checkAuthStatus() {
+    const token = localStorage.getItem('token');
+    const username = localStorage.getItem('username');
+    if (token && username) {
+      this.currentUser = { username, token };
+      this.showMainContent();
+      this.loadSavedProfiles(); // Load profiles if logged in
+    } else {
+      this.showAuthScreen();
+    }
+  }
+
+  toggleAuthForm(mode) {
+    if (mode === "login") {
+      this.loginForm.classList.remove("hidden");
+      this.signupForm.classList.add("hidden");
+      this.showLoginBtn.classList.add("active");
+      this.showSignupBtn.classList.remove("active");
+    } else {
+      this.loginForm.classList.add("hidden");
+      this.signupForm.classList.remove("hidden");
+      this.showLoginBtn.classList.remove("active");
+      this.showSignupBtn.classList.add("active");
+    }
+    this.authMessage.classList.add("hidden"); // Clear messages on toggle
+  }
+
+  async handleLogin() {
+    const username = this.loginUsernameInput.value.trim();
+    const password = this.loginPasswordInput.value.trim();
+    if (!username || !password) {
+      this.showAuthMessage("Please enter both username and password.", "error");
+      return;
+    }
+
+    try {
+      const response = await fetch('http://localhost:3000/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const data = await response.json();
+
+      if (response.ok) {
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('username', data.username);
+        this.currentUser = { username: data.username, token: data.token };
+        this.showAuthMessage("Login successful!", "success");
+        this.showMainContent();
+        this.loadSavedProfiles();
+      } else {
+        this.showAuthMessage(data.message || "Login failed.", "error");
+      }
+    } catch (error) {
+      console.error("Login error:", error);
+      this.showAuthMessage("An error occurred during login. Please try again.", "error");
+    }
+  }
+
+  async handleSignup() {
+    const username = this.signupUsernameInput.value.trim();
+    const password = this.signupPasswordInput.value.trim();
+    if (!username || !password) {
+      this.showAuthMessage("Please enter both username and password.", "error");
+      return;
+    }
+
+    try {
+      const response = await fetch('http://localhost:3000/api/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const data = await response.json();
+
+      if (response.ok) {
+        this.showAuthMessage("Registration successful! Please log in.", "success");
+        this.toggleAuthForm("login"); // Switch to login form after successful signup
+      } else {
+        this.showAuthMessage(data.message || "Registration failed.", "error");
+      }
+    } catch (error) {
+      console.error("Signup error:", error);
+      this.showAuthMessage("An error occurred during registration. Please try again.", "error");
+    }
+  }
+
+  handleGuestMode() {
+    localStorage.removeItem('token');
+    localStorage.removeItem('username');
+    this.currentUser = null;
+    this.showMainContent();
+    this.hideSavedProfilesSection(); // Hide saved profiles for guest mode
+  }
+
+  handleLogout() {
+    localStorage.removeItem('token');
+    localStorage.removeItem('username');
+    this.currentUser = null;
+    this.showAuthScreen();
+    this.hideUserProfile(); // Hide any displayed profile
+    this.hideCompareResults(); // Hide any displayed comparison
+    this.hideSavedProfilesSection(); // Hide saved profiles
+    this.authMessage.classList.add("hidden"); // Clear any auth messages
+    this.loginUsernameInput.value = "";
+    this.loginPasswordInput.value = "";
+    this.signupUsernameInput.value = "";
+    this.signupPasswordInput.value = "";
+  }
+
+  showAuthMessage(message, type) {
+    this.authMessage.textContent = message;
+    this.authMessage.className = `auth-message ${type}`; // 'success' or 'error'
+    this.authMessage.classList.remove("hidden");
+  }
+
+  showAuthScreen() {
+    this.authScreen.classList.remove("hidden");
+    this.mainContainer.classList.add("hidden");
+    this.logoutBtn.classList.add("hidden"); // Hide logout button on auth screen
+  }
+
+  showMainContent() {
+    this.authScreen.classList.add("hidden");
+    this.mainContainer.classList.remove("hidden");
+    if (this.currentUser) {
+      this.logoutBtn.classList.remove("hidden"); // Show logout button if logged in
+      this.saveProfileBtn.classList.remove("hidden"); // Show save profile button
+      this.savedProfilesSection.classList.remove("hidden"); // Show saved profiles section
+    } else {
+      this.logoutBtn.classList.add("hidden"); // Hide logout button for guest
+      this.saveProfileBtn.classList.add("hidden"); // Hide save profile button for guest
+      this.savedProfilesSection.classList.add("hidden"); // Hide saved profiles section for guest
+    }
+  }
+
+  hideSavedProfilesSection() {
+    this.savedProfilesSection.classList.add("hidden");
+  }
+
+  async saveCurrentProfile() {
+    if (!this.currentUser || !this.currentUser.token) {
+      this.showError("You must be logged in to save profiles.");
+      return;
+    }
+    if (!this.currentUserData) { // Assuming currentUserData holds the currently displayed profile
+      this.showError("No profile currently displayed to save.");
+      return;
+    }
+
+    try {
+      const response = await fetch('http://localhost:3000/api/save-profile', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${this.currentUser.token}`
+        },
+        body: JSON.stringify({
+          githubUsername: this.currentUserData.login,
+          profileData: this.currentUserData // Save the entire user data object
+        })
+      });
+      const data = await response.json();
+
+      if (response.ok) {
+        this.showAuthMessage("Profile saved successfully!", "success");
+        this.loadSavedProfiles(); // Reload saved profiles after saving
+      } else {
+        this.showAuthMessage(data.message || "Failed to save profile.", "error");
+      }
+    } catch (error) {
+      console.error("Save profile error:", error);
+      this.showAuthMessage("An error occurred while saving profile.", "error");
+    }
+  }
+
+  async loadSavedProfiles() {
+    if (!this.currentUser || !this.currentUser.token) {
+      this.savedProfilesList.innerHTML = "<p>Log in to view saved profiles.</p>";
+      this.clearSavedProfilesBtn.classList.add("hidden");
+      return;
+    }
+
+    try {
+      const response = await fetch('http://localhost:3000/api/load-profiles', {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${this.currentUser.token}`
+        }
+      });
+      const data = await response.json();
+
+      if (response.ok) {
+        this.displaySavedProfiles(data.profiles);
+      } else {
+        this.showAuthMessage(data.message || "Failed to load saved profiles.", "error");
+        this.savedProfilesList.innerHTML = "<p>Error loading profiles.</p>";
+        this.clearSavedProfilesBtn.classList.add("hidden");
+      }
+    } catch (error) {
+      console.error("Load profiles error:", error);
+      this.showAuthMessage("An error occurred while loading profiles.", "error");
+      this.savedProfilesList.innerHTML = "<p>Error loading profiles.</p>";
+      this.clearSavedProfilesBtn.classList.add("hidden");
+    }
+  }
+
+  displaySavedProfiles(profiles) {
+    this.savedProfilesList.innerHTML = "";
+    if (profiles.length === 0) {
+      this.savedProfilesList.innerHTML = "<p>No profiles saved yet.</p>";
+      this.clearSavedProfilesBtn.classList.add("hidden");
+      return;
+    }
+
+    profiles.forEach((profile, index) => {
+      const profileElement = document.createElement("div");
+      profileElement.className = "repo-item fade-in"; // Reusing repo-item style
+      profileElement.style.animationDelay = `${index * 0.05}s`;
+      profileElement.innerHTML = `
+        <div class="repo-name">${profile.profileData.login}</div>
+        <div class="repo-description">${profile.profileData.bio || "No bio available"}</div>
+        <div class="repo-stats">
+          <div class="repo-stat">
+            <i class="fas fa-code-branch"></i> ${profile.profileData.public_repos}
+          </div>
+          <div class="repo-stat">
+            <i class="fas fa-users"></i> ${profile.profileData.followers}
+          </div>
+          <div class="repo-stat">
+            <i class="fas fa-star"></i> ${profile.profileData.totalStars || 0}
+          </div>
+        </div>
+        <button class="view-saved-profile-btn" data-username="${profile.githubUsername}">View</button>
+        <button class="delete-saved-profile-btn" data-username="${profile.githubUsername}">Delete</button>
+      `;
+      this.savedProfilesList.appendChild(profileElement);
+    });
+
+    // Add event listeners for view and delete buttons
+    this.savedProfilesList.querySelectorAll(".view-saved-profile-btn").forEach(button => {
+      button.addEventListener("click", (e) => {
+        const username = e.target.dataset.username;
+        document.getElementById("usernameInput").value = username;
+        this.searchUser();
+        window.scrollTo({ top: 0, behavior: 'smooth' }); // Scroll to top after search
+      });
+    });
+
+    this.savedProfilesList.querySelectorAll(".delete-saved-profile-btn").forEach(button => {
+      button.addEventListener("click", (e) => {
+        const usernameToDelete = e.target.dataset.username;
+        this.deleteSavedProfile(usernameToDelete);
+      });
+    });
+
+    this.clearSavedProfilesBtn.classList.remove("hidden");
+  }
+
+  async deleteSavedProfile(githubUsername) {
+    if (!this.currentUser || !this.currentUser.token) {
+      this.showAuthMessage("You must be logged in to delete profiles.", "error");
+      return;
+    }
+
+    try {
+      const response = await fetch('http://localhost:3000/api/delete-profile', {
+        method: 'POST', // Or DELETE, depending on server implementation
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${this.currentUser.token}`
+        },
+        body: JSON.stringify({ githubUsername })
+      });
+      const data = await response.json();
+
+      if (response.ok) {
+        this.showAuthMessage("Profile deleted successfully!", "success");
+        this.loadSavedProfiles(); // Reload profiles after deletion
+      } else {
+        this.showAuthMessage(data.message || "Failed to delete profile.", "error");
+      }
+    } catch (error) {
+      console.error("Delete profile error:", error);
+      this.showAuthMessage("An error occurred while deleting profile.", "error");
+    }
+  }
+
+  async clearSavedProfiles() {
+    if (!this.currentUser || !this.currentUser.token) {
+      this.showAuthMessage("You must be logged in to clear profiles.", "error");
+      return;
+    }
+
+    if (!confirm("Are you sure you want to clear all saved profiles? This action cannot be undone.")) {
+      return;
+    }
+
+    try {
+      const response = await fetch('http://localhost:3000/api/clear-profiles', {
+        method: 'POST', // Or DELETE
+        headers: {
+          'Authorization': `Bearer ${this.currentUser.token}`
+        }
+      });
+      const data = await response.json();
+
+      if (response.ok) {
+        this.showAuthMessage("All saved profiles cleared!", "success");
+        this.loadSavedProfiles(); // Reload to show empty state
+      } else {
+        this.showAuthMessage(data.message || "Failed to clear profiles.", "error");
+      }
+    } catch (error) {
+      console.error("Clear profiles error:", error);
+      this.showAuthMessage("An error occurred while clearing profiles.", "error");
+    }
+  }
+
+  // Override displayUserProfile to store current user data for saving
+  displayUserProfile(userData, reposData) {
+    this.currentUserData = userData; // Store the current user's data
+    // Calculate total stars
+    const totalStars = reposData.reduce(
+      (sum, repo) => sum + repo.stargazers_count,
+      0
+    );
+    this.currentUserData.totalStars = totalStars; // Add totalStars to currentUserData
+
+    // Update profile information
+    document.getElementById("userAvatar").src = userData.avatar_url;
+    document.getElementById("userName").textContent =
+      userData.name || userData.login;
+    document.getElementById("userBio").textContent =
+      userData.bio || "No bio available";
+
+    // Update stats with animation
+    this.animateCounter("publicRepos", userData.public_repos);
+    this.animateCounter("followers", userData.followers);
+    this.animateCounter("following", userData.following);
+    this.animateCounter("totalStars", totalStars);
+
+    // Display repositories
+    this.displayRepositories(reposData.slice(0, 12)); // Show top 12 repos
+
+    this.showUserProfile();
+  }
+
+  // Existing methods...
   initializeEventListeners() {
     const searchBtn = document.getElementById("searchBtn");
     const usernameInput = document.getElementById("usernameInput");
@@ -131,6 +525,843 @@ class GitHubAnalytics {
       });
     });
   }
+
+  async searchUser() {
+    const username = document.getElementById("usernameInput").value.trim();
+
+    if (!username) {
+      this.showError("Please enter a GitHub username");
+      return;
+    }
+
+    this.showLoading();
+    this.hideError();
+    this.hideUserProfile();
+
+    try {
+      const userData = await this.fetchUserData(username);
+      const reposData = await this.fetchUserRepos(username);
+
+      this.currentUser = userData;
+      this.displayUserProfile(userData, reposData);
+      this.createCharts(reposData);
+    } catch (error) {
+      this.showError(error.message);
+    } finally {
+      this.hideLoading();
+    }
+  }
+
+  async compareUsers() {
+    const a = document.getElementById("compareInputA").value.trim();
+    const b = document.getElementById("compareInputB").value.trim();
+
+    if (!a || !b) {
+      this.showError("Please enter two GitHub usernames to compare");
+      return;
+    }
+
+    this.showLoading();
+    this.hideError();
+    this.hideUserProfile();
+    this.hideCompareResults();
+
+    try {
+      // Fetch both users and repos in parallel
+      const [userA, userB, reposA, reposB] = await Promise.all([
+        this.fetchUserData(a),
+        this.fetchUserData(b),
+        this.fetchUserRepos(a),
+        this.fetchUserRepos(b),
+      ]);
+
+      this.displayCompare(userA, reposA, userB, reposB);
+    } catch (error) {
+      this.showError(error.message);
+    } finally {
+      this.hideLoading();
+    }
+  }
+
+  async fetchUserData(username) {
+    const response = await fetch(`${this.apiBase}/users/${username}`);
+
+    if (!response.ok) {
+      if (response.status === 404) {
+        throw new Error(
+          "User not found. Please check the username and try again."
+        );
+      } else if (response.status === 403) {
+        throw new Error("API rate limit exceeded. Please try again later.");
+      } else {
+        throw new Error("Failed to fetch user data. Please try again.");
+      }
+    }
+
+    return await response.json();
+  }
+
+  async fetchUserRepos(username) {
+    const response = await fetch(
+      `${this.apiBase}/users/${username}/repos?sort=stars&per_page=100`
+    );
+
+    if (!response.ok) {
+      throw new Error("Failed to fetch repositories data");
+    }
+
+    return await response.json();
+  }
+
+  displayCompare(userA, reposA, userB, reposB) {
+    // Calculate total stars for each
+    const starsA = reposA.reduce((sum, repo) => sum + repo.stargazers_count, 0);
+    const starsB = reposB.reduce((sum, repo) => sum + repo.stargazers_count, 0);
+
+    // Left card
+    document.getElementById("compareAvatarA").src = userA.avatar_url;
+    document.getElementById("compareNameA").textContent =
+      userA.name || userA.login;
+    document.getElementById("compareBioA").textContent =
+      userA.bio || "No bio available";
+    document.getElementById("compareLinkA").href = userA.html_url;
+    this.setNumber("reposA", userA.public_repos);
+    this.setNumber("followersA", userA.followers);
+    this.setNumber("followingA", userA.following);
+    this.setNumber("starsA", starsA);
+
+    // Right card
+    document.getElementById("compareAvatarB").src = userB.avatar_url;
+    document.getElementById("compareNameB").textContent =
+      userB.name || userB.login;
+    document.getElementById("compareBioB").textContent =
+      userB.bio || "No bio available";
+    document.getElementById("compareLinkB").href = userB.html_url;
+    this.setNumber("reposB", userB.public_repos);
+    this.setNumber("followersB", userB.followers);
+    this.setNumber("followingB", userB.following);
+    this.setNumber("starsB", starsB);
+
+    // Create charts for each side
+    this.createLanguageChartFor("languageChartA", reposA, "languageA");
+    this.createStarsChartFor("starsChartA", reposA, "starsA");
+    this.createLanguageChartFor("languageChartB", reposB, "languageB");
+    this.createStarsChartFor("starsChartB", reposB, "starsB");
+
+    // Build summary insight
+    this.renderComparisonSummary(
+      { userA, reposA, starsA },
+      { userB, reposB, starsB }
+    );
+
+    this.showCompareResults();
+  }
+
+  renderComparisonSummary(a, b) {
+    const el = document.getElementById("compareSummary");
+    if (!el) return;
+
+    // Metrics
+    const metrics = [
+      {
+        key: "followers",
+        label: "Followers",
+        a: a.userA.followers,
+        b: b.userB.followers,
+        weight: 3,
+      },
+      {
+        key: "stars",
+        label: "Total Stars",
+        a: a.starsA,
+        b: b.starsB,
+        weight: 3,
+      },
+      {
+        key: "public_repos",
+        label: "Public Repos",
+        a: a.userA.public_repos,
+        b: b.userB.public_repos,
+        weight: 2,
+      },
+      {
+        key: "following",
+        label: "Following",
+        a: a.userA.following,
+        b: b.userB.following,
+        weight: 1,
+      },
+      {
+        key: "language_diversity",
+        label: "Language Diversity",
+        a: new Set(a.reposA.map((r) => r.language).filter(Boolean)).size,
+        b: new Set(b.reposB.map((r) => r.language).filter(Boolean)).size,
+        weight: 1,
+      },
+    ];
+
+    // Score
+    let scoreA = 0;
+    let scoreB = 0;
+    const lines = [];
+    metrics.forEach((m) => {
+      if ((m.a || 0) > (m.b || 0)) {
+        scoreA += m.weight;
+        lines.push(
+          `✅ ${this.safeName(a.userA)} leads in ${
+            m.label
+          } (${m.a.toLocaleString()} vs ${m.b.toLocaleString()}).`
+        );
+      } else if ((m.b || 0) > (m.a || 0)) {
+        scoreB += m.weight;
+        lines.push(
+          `✅ ${this.safeName(b.userB)} leads in ${
+            m.label
+          } (${m.b.toLocaleString()} vs ${m.a.toLocaleString()}).`
+        );
+      } else {
+        lines.push(
+          `➖ Tie in ${m.label} (${(m.a || 0).toLocaleString()} vs ${
+            (m.b || 0)
+          }).toLocaleString()).`
+        );
+      }
+    });
+
+    const winnerText =
+      scoreA > scoreB
+        ? `${this.safeName(a.userA)} leads`
+        : scoreB > scoreA
+        ? `${this.safeName(b.userB)} leads`
+        : `It's a tie`;
+
+    // Build metric bars percentages
+    const metricCards = metrics
+      .map((m) => {
+        const aVal = m.a || 0;
+        const bVal = m.b || 0;
+        const total = aVal + bVal || 1;
+        const aPct = Math.round((aVal / total) * 100);
+        const bPct = 100 - aPct;
+        const icon =
+          m.key === "followers"
+            ? '<i class="fas fa-users"></i>'
+            : m.key === "stars"
+            ? '<i class="fas fa-star"></i>'
+            : m.key === "public_repos"
+            ? '<i class="fas fa-code-branch"></i>'
+            : m.key === "following"
+            ? '<i class="fas fa-user-plus"></i>'
+            : '<i class="fas fa-code"></i>';
+        return `
+          <div class="insight-card">
+            <div class="insight-title">${icon}<span>${m.label}</span></div>
+            <div class="metric-row">
+              <span class="metric-badge"><span class="legend-dot dot-a"></span>${this.safeName(
+                a.userA
+              )}</span>
+              <span>${aVal.toLocaleString()}</span>
+            </div>
+            <div class="bar" aria-hidden="true">
+              <div class="bar-fill-a" style="width:${aPct}%"></div>
+              <div class="bar-fill-b" style="width:${bPct}%"></div>
+            </div>
+            <div class="metric-footer">
+              <span class="metric-badge"><span class="legend-dot dot-b"></span>${this.safeName(
+                b.userB
+              )}</span>
+              <span>${bVal.toLocaleString()}</span>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    el.innerHTML = `
+      <div class="summary-header">
+        <div class="repo-name">Who’s ahead and why</div>
+        <div class="winner-pill">${winnerText} (${scoreA} - ${scoreB})</div>
+      </div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-dot dot-a"></span>${this.safeName(
+          a.userA
+        )}</span>
+        <span class="legend-item"><span class="legend-dot dot-b"></span>${this.safeName(
+          b.userB
+        )}</span>
+      </div>
+      <div class="insight-grid">${metricCards}</div>
+    `;
+  }
+
+  safeName(user) {
+    return user.name || user.login;
+  }
+
+  setNumber(elementId, value) {
+    const el = document.getElementById(elementId);
+    if (el) el.textContent = Number(value || 0).toLocaleString();
+  }
+
+  createLanguageChartFor(canvasId, reposData, key) {
+    const languageStats = {};
+    reposData.forEach((repo) => {
+      if (repo.language)
+        languageStats[repo.language] = (languageStats[repo.language] || 0) + 1;
+    });
+    const sorted = Object.entries(languageStats)
+      .sort(([, a], [, b]) => b - a)
+      .slice(0, 8);
+    const labels = sorted.map(([lang]) => lang);
+    const data = sorted.map(([, count]) => count);
+    const colors = labels.map((lang) => this.languageColors[lang] || "#ccc");
+
+    if (this.charts[key]) this.charts[key].destroy();
+    const ctx = document.getElementById(canvasId).getContext("2d");
+    this.charts[key] = new Chart(ctx, {
+      type: "doughnut",
+      data: {
+        labels,
+        datasets: [
+          {
+            data,
+            backgroundColor: colors,
+            borderColor: "#0b0b0b",
+            borderWidth: 4,
+            hoverOffset: 12,
+            hoverBorderWidth: 6,
+            hoverBorderColor: "#00d4ff",
+            hoverBackgroundColor: colors.map((c) =>
+              this.adjustBrightness(c, 20)
+            ),
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: "60%",
+        plugins: { legend: { position: "bottom" } },
+      },
+    });
+  }
+
+  createStarsChartFor(canvasId, reposData, key) {
+    const topRepos = reposData
+      .filter((repo) => repo.stargazers_count > 0)
+      .sort((a, b) => b.stargazers_count - a.stargazers_count)
+      .slice(0, 10);
+    const labels = topRepos.map((repo) =>
+      repo.name.length > 15 ? repo.name.substring(0, 15) + "..." : repo.name
+    );
+    const data = topRepos.map((repo) => repo.stargazers_count);
+
+    if (this.charts[key]) this.charts[key].destroy();
+    const ctx = document.getElementById(canvasId).getContext("2d");
+    this.charts[key] = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels,
+        datasets: [
+          {
+            label: "Stars",
+            data,
+            backgroundColor: "rgba(102, 126, 234, 0.8)",
+            borderColor: "#0b0b0b",
+            borderWidth: 1,
+            borderRadius: 8,
+            borderSkipped: false,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+      },
+    });
+  }
+
+  displayRepositories(repos) {
+    const container = document.getElementById("repositoriesList");
+    container.innerHTML = "";
+
+    repos.forEach((repo, index) => {
+      const repoElement = document.createElement("div");
+      repoElement.className = "repo-item fade-in";
+      repoElement.style.animationDelay = `${index * 0.1}s`;
+
+      const languageColor = this.languageColors[repo.language] || "#ccc";
+
+      repoElement.innerHTML = `
+                <div class="repo-name">${repo.name}</div>
+                <div class="repo-description">${
+                  repo.description || "No description available"
+                }</div>
+                <div class="repo-stats">
+                    ${
+                      repo.language
+                        ? `
+                        <div class="repo-stat">
+                            <span class="language-dot" style="background-color: ${languageColor}"></span>
+                            ${repo.language}
+                        </div>
+                    `
+                        : ""
+                    }
+                    <div class="repo-stat">
+                        <i class="fas fa-star text-warning"></i>
+                        ${repo.stargazers_count}
+                    </div>
+                    <div class="repo-stat">
+                        <i class="fas fa-code-branch text-info"></i>
+                        ${repo.forks_count}
+                    </div>
+                    <div class="repo-stat">
+                        <i class="fas fa-eye text-secondary"></i>
+                        ${repo.watchers_count}
+                    </div>
+                </div>
+            `;
+
+      repoElement.addEventListener("click", () => {
+        window.open(repo.html_url, "_blank");
+      });
+
+      container.appendChild(repoElement);
+    });
+  }
+
+  createCharts(reposData) {
+    this.createLanguageChart(reposData);
+    this.createStarsChart(reposData);
+  }
+
+  createLanguageChart(reposData) {
+    const languageStats = {};
+
+    reposData.forEach((repo) => {
+      if (repo.language) {
+        languageStats[repo.language] = (languageStats[repo.language] || 0) + 1;
+      }
+    });
+
+    const sortedLanguages = Object.entries(languageStats)
+      .sort(([, a], [, b]) => b - a)
+      .slice(0, 8); // Top 8 languages
+
+    const labels = sortedLanguages.map(([lang]) => lang);
+    const data = sortedLanguages.map(([, count]) => count);
+    const colors = labels.map((lang) => this.languageColors[lang] || "#ccc");
+
+    if (this.charts.language) {
+      this.charts.language.destroy();
+    }
+
+    const ctx = document.getElementById("languageChart").getContext("2d");
+    this.charts.language = new Chart(ctx, {
+      type: "doughnut",
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            data: data,
+            backgroundColor: colors,
+            borderColor: "#1a1a2e",
+            borderWidth: 4,
+            hoverOffset: 12,
+            hoverBorderWidth: 6,
+            hoverBorderColor: "#00d4ff",
+            hoverBackgroundColor: colors.map((color) =>
+              this.adjustBrightness(color, 20)
+            ),
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: "60%",
+        plugins: {
+          legend: {
+            position: "bottom",
+            labels: {
+              padding: window.innerWidth < 768 ? 10 : 20,
+              usePointStyle: true,
+              pointStyle: "circle",
+              font: {
+                size:
+                  window.innerWidth < 480
+                    ? 11
+                    : window.innerWidth < 768
+                    ? 12
+                    : 13,
+                family: "Space Grotesk",
+                weight: "500",
+              },
+              color: "#ffffff",
+              boxWidth: window.innerWidth < 480 ? 12 : 15,
+              boxHeight: window.innerWidth < 480 ? 12 : 15,
+              generateLabels: function (chart) {
+                const data = chart.data;
+                if (data.labels.length && data.datasets.length) {
+                  return data.labels.map((label, i) => {
+                    const dataset = data.datasets[0];
+                    const value = dataset.data[i];
+                    const total = dataset.data.reduce((a, b) => a + b, 0);
+                    const percentage = ((value / total) * 100).toFixed(1);
+
+                    return {
+                      text: `${label} (${percentage}%)`,
+                      fillStyle: dataset.backgroundColor[i],
+                      fontColor: "#ffffff",
+                      color: "#ffffff",
+                      hidden: false,
+                      index: i,
+                    };
+                  });
+                }
+                return [];
+              },
+            },
+          },
+          tooltip: {
+            backgroundColor: "rgba(0, 0, 0, 0.9)",
+            titleColor: "#ffffff",
+            bodyColor: "#ffffff",
+            borderColor: "#00d4ff",
+            borderWidth: 2,
+            cornerRadius: 10,
+            displayColors: true,
+            titleFont: {
+              size: 14,
+              weight: "bold",
+            },
+            bodyFont: {
+              size: 13,
+            },
+            callbacks: {
+              label: function (context) {
+                const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                const percentage = ((context.parsed / total) * 100).toFixed(1);
+                return `${context.label}: ${context.parsed} repos (${percentage}%)`;
+              },
+            },
+          },
+        },
+        animation: {
+          animateRotate: true,
+          animateScale: true,
+          duration: 1200,
+          easing: "easeOutCubic",
+        },
+        interaction: {
+          intersect: false,
+          mode: "nearest",
+        },
+        onHover: (event, activeElements, chart) => {
+          const canvas = chart.canvas;
+          canvas.style.cursor =
+            activeElements.length > 0 ? "pointer" : "default";
+        },
+      },
+    });
+  }
+
+  adjustBrightness(color, amount) {
+    const usePound = color[0] === "#";
+    const col = usePound ? color.slice(1) : color;
+    const num = parseInt(col, 16);
+    let r = (num >> 16) + amount;
+    let g = ((num >> 8) & 0x00ff) + amount;
+    let b = (num & 0x0000ff) + amount;
+    r = r > 255 ? 255 : r < 0 ? 0 : r;
+    g = g > 255 ? 255 : g < 0 ? 0 : g;
+    b = b > 255 ? 255 : b < 0 ? 0 : b;
+    return (
+      (usePound ? "#" : "") +
+      ((r << 16) | (g << 8) | b).toString(16).padStart(6, "0")
+    );
+  }
+
+  createStarsChart(reposData) {
+    const topRepos = reposData
+      .filter((repo) => repo.stargazers_count > 0)
+      .sort((a, b) => b.stargazers_count - a.stargazers_count)
+      .slice(0, 10);
+
+    const labels = topRepos.map((repo) =>
+      repo.name.length > 15 ? repo.name.substring(0, 15) + "..." : repo.name
+    );
+    const data = topRepos.map((repo) => repo.stargazers_count);
+
+    if (this.charts.stars) {
+      this.charts.stars.destroy();
+    }
+
+    const ctx = document.getElementById("starsChart").getContext("2d");
+    this.charts.stars = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: "Stars",
+            data: data,
+            backgroundColor: "rgba(102, 126, 234, 0.8)",
+            borderColor: "rgba(102, 126, 234, 1)",
+            borderWidth: 1,
+            borderRadius: 8,
+            borderSkipped: false,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            display: false,
+          },
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            grid: {
+              color: "rgba(0, 0, 0, 0.1)",
+            },
+            ticks: {
+              font: {
+                family: "Inter",
+              },
+            },
+          },
+          x: {
+            grid: {
+              display: false,
+            },
+            ticks: {
+              font: {
+                family: "Inter",
+              },
+            },
+          },
+        },
+        animation: {
+          duration: 1000,
+          easing: "easeOutQuart",
+        },
+      },
+    });
+  }
+
+  animateCounter(elementId, targetValue) {
+    const element = document.getElementById(elementId);
+    const startValue = 0;
+    const duration = 1000;
+    const startTime = performance.now();
+
+    const animate = (currentTime) => {
+      const elapsed = currentTime - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+
+      const easeOutQuart = 1 - Math.pow(1 - progress, 4);
+      const currentValue = Math.floor(
+        startValue + (targetValue - startValue) * easeOutQuart
+      );
+
+      element.textContent = currentValue.toLocaleString();
+
+      if (progress < 1) {
+        requestAnimationFrame(animate);
+      }
+    };
+
+    requestAnimationFrame(animate);
+  }
+
+  showLoading() {
+    document.getElementById("loadingSpinner").classList.remove("hidden");
+  }
+
+  hideLoading() {
+    document.getElementById("loadingSpinner").classList.add("hidden");
+  }
+
+  showError(message) {
+    document.getElementById("errorText").textContent = message;
+    document.getElementById("errorMessage").classList.remove("hidden");
+  }
+
+  hideError() {
+    document.getElementById("errorMessage").classList.add("hidden");
+  }
+
+  showUserProfile() {
+    document.getElementById("userProfile").classList.remove("hidden");
+    // Add profile link
+    const profileLink = document.getElementById("profileLink");
+    if (this.currentUser) {
+      profileLink.href = this.currentUser.html_url;
+    }
+  }
+
+  hideUserProfile() {
+    document.getElementById("userProfile").classList.add("hidden");
+  }
+
+  showCompareResults() {
+    document.getElementById("compareResults").classList.remove("hidden");
+  }
+
+  hideCompareResults() {
+    document.getElementById("compareResults").classList.add("hidden");
+  }
+
+  // Helper function to adjust color brightness
+  adjustBrightness(color, amount) {
+    const usePound = color[0] === "#";
+    const col = usePound ? color.slice(1) : color;
+    const num = parseInt(col, 16);
+    let r = (num >> 16) + amount;
+    let g = ((num >> 8) & 0x00ff) + amount;
+    let b = (num & 0x0000ff) + amount;
+    r = r > 255 ? 255 : r < 0 ? 0 : r;
+    g = g > 255 ? 255 : g < 0 ? 0 : g;
+    b = b > 255 ? 255 : b < 0 ? 0 : b;
+    return (
+      (usePound ? "#" : "") +
+      ((r << 16) | (g << 8) | b).toString(16).padStart(6, "0")
+    );
+  }
+}
+
+document.addEventListener("mousemove", (e) => {
+  const cards = document.querySelectorAll(
+    ".profile-card, .chart-card, .repos-card"
+  );
+
+  cards.forEach((card) => {
+    const rect = card.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    if (x >= 0 && x <= rect.width && y >= 0 && y <= rect.height) {
+      const centerX = rect.width / 2;
+      const centerY = rect.height / 2;
+      const rotateX = (y - centerY) / 20;
+      const rotateY = (centerX - x) / 20;
+
+      card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateZ(10px)`;
+    } else {
+      card.style.transform =
+        "perspective(1000px) rotateX(0deg) rotateY(0deg) translateZ(0px)";
+    }
+  });
+});
+
+document.addEventListener("DOMContentLoaded", () => {
+  new GitHubAnalytics();
+});
+
+(() => {
+  const root = document.documentElement;
+  let targetX = 0.5;
+  let targetY = 0.5;
+  let currentX = 0.5;
+  let currentY = 0.5;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const canvas = document.getElementById("bgCanvas");
+  const ctx = canvas ? canvas.getContext("2d") : null;
+  const particles = [];
+  const particleCount = 120;
+  const resize = () => {
+    if (!canvas) return;
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  };
+  if (canvas) {
+    resize();
+    window.addEventListener("resize", resize);
+    for (let i = 0; i < particleCount; i++) {
+      particles.push({
+        x: Math.random() * window.innerWidth,
+        y: Math.random() * window.innerHeight,
+        r: Math.random() * 2 + 0.5,
+        vx: (Math.random() - 0.5) * 0.2,
+        vy: (Math.random() - 0.5) * 0.2,
+      });
+    }
+  }
+  const update = () => {
+    currentX = lerp(currentX, targetX, 0.12);
+    currentY = lerp(currentY, targetY, 0.12);
+    root.style.setProperty("--mx", `${currentX * 100}%`);
+    root.style.setProperty("--my", `${currentY * 100}%`);
+    if (ctx) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "rgba(0, 200, 255, 0.7)";
+      const mx = currentX * canvas.width;
+      const my = currentY * canvas.height;
+      const now = performance.now() * 0.001;
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        if (p.hx === undefined) {
+          p.hx = p.x;
+          p.hy = p.y;
+        }
+        const wanderX = Math.sin(p.hx * 0.002 + now) * 0.2;
+        const wanderY = Math.cos(p.hy * 0.002 + now) * 0.2;
+        const toHomeX = (p.hx - p.x) * 0.01;
+        const toHomeY = (p.hy - p.y) * 0.01;
+        const dxm = mx - p.x;
+        const dym = my - p.y;
+        const dm = Math.hypot(dxm, dym);
+        let repelX = 0;
+        let repelY = 0;
+        if (dm < 240) {
+          const push = ((240 - dm) / 240) * 0.8;
+          repelX = -dxm * push * 0.01;
+          repelY = -dym * push * 0.01;
+        }
+        p.x += p.vx + wanderX + toHomeX + repelX;
+        p.y += p.vy + wanderY + toHomeY + repelY;
+        if (p.x < -10) p.x = canvas.width + 10;
+        if (p.x > canvas.width + 10) p.x = -10;
+        if (p.y < -10) p.y = canvas.height + 10;
+        if (p.y > canvas.height + 10) p.y = -10;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = "rgba(124, 58, 237, 0.25)";
+      ctx.lineWidth = 0.5;
+      for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+          const dx = particles[i].x - particles[j].x;
+          const dy = particles[i].y - particles[j].y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 120) {
+            ctx.globalAlpha = 1 - dist / 120;
+            ctx.beginPath();
+            ctx.moveTo(particles[i].x, particles[i].y);
+            ctx.lineTo(particles[j].x, particles[j].y);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+          }
+        }
+      }
+    }
+    requestAnimationFrame(update);
+  };
+  window.addEventListener("mousemove", (e) => {
+    const x = e.clientX / window.innerWidth;
+    const y = e.clientY / window.innerHeight;
+    targetX = x;
+    targetY = y;
+  });
+  update();
+})();
 
   async searchUser() {
     const username = document.getElementById("usernameInput").value.trim();

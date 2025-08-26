@@ -37,7 +37,46 @@
         <div class="grid-overlay"></div>
     </div>
 
-    <div class="main-container">
+    <!-- Authentication Screen -->
+    <div id="authScreen" class="auth-screen">
+        <button id="logoutBtn" class="logout-btn hidden">Logout</button>
+        <div class="auth-container">
+            <div class="logo-container">
+                <div class="logo-icon">
+                    <img src="ducky.png" alt="Ducky Analytics" class="ducky-logo">
+                    <div class="logo-glow"></div>
+                </div>
+                <h1 class="hero-title">
+                    GitHub<span class="accent">Analytics</span>
+                </h1>
+            </div>
+            <p class="hero-subtitle">Sign in or create an account to save profiles, or continue as guest.</p>
+
+            <div class="auth-form-wrapper">
+                <div class="auth-toggle">
+                    <button id="showLogin" class="auth-toggle-btn active">Login</button>
+                    <button id="showSignup" class="auth-toggle-btn">Sign Up</button>
+                </div>
+
+                <div id="loginForm" class="auth-form">
+                    <input type="text" id="loginUsername" placeholder="Username" class="auth-input">
+                    <input type="password" id="loginPassword" placeholder="Password" class="auth-input">
+                    <button id="loginBtn" class="auth-btn">Login</button>
+                </div>
+
+                <div id="signupForm" class="auth-form hidden">
+                    <input type="text" id="signupUsername" placeholder="Username" class="auth-input">
+                    <input type="password" id="signupPassword" placeholder="Password" class="auth-input">
+                    <button id="signupBtn" class="auth-btn">Sign Up</button>
+                </div>
+
+                <button id="guestBtn" class="guest-btn">Continue as Guest</button>
+                <div id="authMessage" class="auth-message hidden"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="main-container hidden">
         <!-- Header -->
         <header class="hero-header">
             <div class="hero-content">
@@ -135,6 +174,10 @@
                             <i class="fab fa-github"></i>
                             View Profile
                         </a>
+                        <button id="saveProfileBtn" class="profile-link hidden">
+                            <i class="fas fa-bookmark"></i>
+                            Save Profile
+                        </button>
                     </div>
                 </div>
             </div>
@@ -219,6 +262,20 @@
                 </div>
                 <div id="repositoriesList" class="repos-grid">
                     <!-- Repositories will be populated here -->
+                </div>
+            </div>
+
+            <!-- Saved Profiles Section -->
+            <div id="savedProfilesSection" class="repos-section hidden">
+                <div class="section-header">
+                    <h3 class="section-title">
+                        <i class="fas fa-bookmark"></i>
+                        Saved Profiles
+                    </h3>
+                    <button id="clearSavedProfilesBtn" class="clear-btn hidden">Clear All</button>
+                </div>
+                <div id="savedProfilesList" class="repos-grid">
+                    <!-- Saved profiles will be populated here -->
                 </div>
             </div>
 
